@@ -309,14 +309,13 @@ function initMusicAggressive() {
   function initTyping() {
     const el = $('#typed-text');
     if (!el) return;
-   const phrases = [
+    const phrases = [
       'Web Developer',
-      'AI Automation Builder',
       'Graphic Designer',
-      'UI/UX Enthusiast',
+      'Photographer',
+      'Informatika Student',
       'Problem Solver'
     ];
-
     let pi = 0, ci = 0, deleting = false;
 
     function tick() {
@@ -460,12 +459,10 @@ function fetchViaForm(tab) {
   // PAGINATION & FILTER SYSTEM
   // ============================================================
 
-  // Ubah getLimit(type) agar menerima parameter type
-  function getLimit(type) {
-    if (type === 'proyek') return Infinity; // Tampilkan SEMUA proyek dari DB tanpa batas
+    function getLimit() {
+    // Desktop: 5 card per halaman | Mobile: 6 card
     return window.innerWidth <= 600 ? 6 : 5;
   }
-
 
   function normalizeKategori(kategori) {
     const key = String(kategori || '').trim().toLowerCase();
@@ -564,8 +561,8 @@ function fetchViaForm(tab) {
   }
 
   // Navigasi halaman (dot / panah)
-    function goToPage(type, page) {
-    const totalPages = Math.max(1, Math.ceil(getSectionItems(type).length / getLimit(type)));
+  function goToPage(type, page) {
+    const totalPages = Math.max(1, Math.ceil(getSectionItems(type).length / getLimit()));
     if (page < 1 || page > totalPages || page === paginationState[type].page) return;
 
     paginationState[type].page = page;
@@ -589,11 +586,12 @@ function fetchViaForm(tab) {
   }
 
   // Generic renderer dengan pagination
-    function renderPaginatedSection(type, container, items, renderCardFn) {
+  function renderPaginatedSection(type, container, items, renderCardFn) {
     const pagination = ensurePaginationContainer(type);
-    const limit = getLimit(type);
-    const totalPages = limit === Infinity ? 1 : Math.max(1, Math.ceil(items.length / limit));
+    const limit = getLimit();
+    const totalPages = Math.max(1, Math.ceil(items.length / limit));
 
+    // Clamp page agar tidak out of range
     if (paginationState[type].page > totalPages) paginationState[type].page = totalPages;
     if (paginationState[type].page < 1) paginationState[type].page = 1;
     const page = paginationState[type].page;
@@ -607,9 +605,8 @@ function fetchViaForm(tab) {
       return;
     }
 
-    const pageItems = limit === Infinity
-      ? items
-      : items.slice((page - 1) * limit, page * limit);
+    const start = (page - 1) * limit;
+    const pageItems = items.slice(start, start + limit);
 
     container.innerHTML = pageItems.map((item, i) => renderCardFn(item, i)).join('');
 
@@ -618,7 +615,6 @@ function fetchViaForm(tab) {
     renderDots(type, pagination, totalPages);
     animateCardsIn(container);
   }
-
 
   // ============================================================
   // CARD TEMPLATES
