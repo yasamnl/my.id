@@ -9,7 +9,7 @@
   // ============ CONFIG ============
   const CONFIG = {
     // Ganti dengan URL Apps Script kamu setelah deploy
-    API_URL: 'https://script.google.com/macros/s/AKfycbx1E2HUIQ47EBE_9KI0gF7TL4kjY-uI-uwLncJAFUlyZP3Fwa4ix7UoVCEOueP8268-/exec',
+    API_URL: 'https://script.google.com/macros/s/AKfycbyJMdXKM7qdrkkcHQJyT1cP8L6zJabKRpDDgYjZ9M-x0xExukiSVeHgHGM_C0-6Xs_U/exec',
     // Token rahasia - HARUS SAMA dengan yang di Apps Script
     API_TOKEN: 'AIienoqhrnc526j',
     SHEET_TABS: {
