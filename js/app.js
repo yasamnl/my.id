@@ -1020,7 +1020,8 @@ function trackView(sheetName, itemId) {
         const data = await res.json();
 
         if (data.success) {
-          showAlert(alert, 'success', '✓ Transmisi berhasil! Saya akan membalas via email.');
+          //showAlert(alert, 'success', '✓ Transmisi berhasil! Saya akan membalas via email.');
+           showAlert(alert, 'success', 'Moohon maaf sistem dalam perbaikan silahkan kirim via email');
           form.reset();
         } else {
           throw new Error(data.error || 'Unknown error');
