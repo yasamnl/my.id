@@ -1464,16 +1464,31 @@ input, textarea { font-family: inherit; font-size: inherit; }
   .contact-form textarea { font-size: 16px; } /* cegah zoom iOS */
 }
 
-/* ---------- DESKTOP: 5 CARD + PANAH PAGINATION ---------- */
+/* ---------- DESKTOP: GRID RESPONSIF & TAMPILKAN SEMUA PROYEK ---------- */
 @media (min-width: 901px) {
   .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
+    width: 100%;
+    overflow: visible;
   }
-  .card-body { padding: 16px; }
-  .card-title { font-size: 15px; }
+
+  /* Khusus Featured Projects: tampilkan semua proyek rapi turun ke bawah */
+  #proyek-container {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+    width: 100%;
+    overflow: visible;
+  }
+
+  #proyek-pagination {
+    display: none !important;
+  }
+
+  .card-body { padding: 18px; }
+  .card-title { font-size: 16px; }
   .card-desc {
-    font-size: 12.5px;
+    font-size: 13px;
     display: -webkit-box;
     line-clamp: 3;
     -webkit-line-clamp: 3;
@@ -1487,8 +1502,9 @@ input, textarea { font-family: inherit; font-size: inherit; }
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .card-image { aspect-ratio: 4 / 3; }
+  .card-image { aspect-ratio: 16 / 10; }
 }
+
 
 /* Panah pagination */
 .pagination-arrow {
