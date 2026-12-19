@@ -25,7 +25,7 @@
     theme: localStorage.getItem('theme') || 'dark',
     musicEnabled: false,
     currentChapter: null,
-    currentKaryaFilter: 'semua',
+    currentKaryaFilter: 'semua',  // ← TAMBAHAN: simpan filter aktif
     data: {
       artikel: [],
       proyek: [],
@@ -33,14 +33,17 @@
     }
   };
 
-  // Pagination state
+  // ← TAMBAHAN: Pagination state
   const paginationState = {
     artikel: { page: 1 },
     proyek: { page: 1 },
     karya: { page: 1 }
   };
 
-  // Alias kategori (FIX filter bug)
+  // ← TAMBAHAN: Jumlah item per halaman
+  const PAGE_LIMIT = 5;
+
+  // ← TAMBAHAN: Alias kategori (FIX filter bug)
   const KATEGORI_ALIASES = {
     'photography': 'fotografi',
     'foto': 'fotografi',
@@ -125,88 +128,98 @@
     document.documentElement.setAttribute('data-theme', state.theme);
     localStorage.setItem('theme', state.theme);
     updateThemeIcon();
+    // Update Three.js colors jika diperlukan
     if (window.updateThreeTheme) window.updateThreeTheme(state.theme);
   }
 
   function updateThemeIcon() {
     const icon = $('#theme-toggle .lucide');
     if (!icon) return;
+    // Re-render icon with different name
     const newIcon = state.theme === 'dark' ? 'moon' : 'sun';
     icon.setAttribute('data-lucide', newIcon);
     if (window.lucide) lucide.createIcons();
   }
 
+  // ============ MUSIC ============
   // ============ MUSIC (dengan autoplay smart) ============
-  function initMusicAggressive() {
-    const audio = $('#ambient-audio');
-    const btn = $('#music-toggle');
-    const prompt = $('#music-prompt');
+function initMusicAggressive() {
+  const audio = $('#ambient-audio');
+  const btn = $('#music-toggle');
+  const prompt = $('#music-prompt');
 
-    if (!audio) return;
-    audio.volume = 0.18;
+  if (!audio) return;
+  audio.volume = 0.18;
 
-    const savedPreference = localStorage.getItem('musicEnabled');
+  const savedPreference = localStorage.getItem('musicEnabled');
 
-    if (savedPreference === 'true') {
-      audio.play().catch(() => {});
-      state.musicEnabled = true;
-      updateMusicIcon(true);
-      return;
-    }
+  // Jika sudah pernah enable → langsung play
+  if (savedPreference === 'true') {
+    audio.play().catch(() => {});
+    state.musicEnabled = true;
+    updateMusicIcon(true);
+    return;
+  }
 
-    if (savedPreference === null) {
-      setTimeout(() => {
-        if (prompt) prompt.style.display = 'block';
-      }, 1500);
-    }
+  // Jika belum pernah → tampilkan prompt
+  if (savedPreference === null) {
+    setTimeout(() => {
+      if (prompt) prompt.style.display = 'block';
+    }, 1500);
+  }
 
-    const enableOnInteraction = () => {
-      if (savedPreference !== 'false' && audio.paused) {
-        audio.play().then(() => {
-          state.musicEnabled = true;
-          localStorage.setItem('musicEnabled', 'true');
-          updateMusicIcon(true);
-          hidePrompt();
-        }).catch(() => {
-          // Masih diblokir, fallback ke manual toggle
-        });
-      }
-      document.removeEventListener('click', enableOnInteraction);
-      document.removeEventListener('keydown', enableOnInteraction);
-    };
-
-    document.addEventListener('click', enableOnInteraction);
-    document.addEventListener('keydown', enableOnInteraction);
-
-    if (btn) {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (audio.paused) {
-          audio.play();
-          state.musicEnabled = true;
-          localStorage.setItem('musicEnabled', 'true');
-          updateMusicIcon(true);
-        } else {
-          audio.pause();
-          state.musicEnabled = false;
-          localStorage.setItem('musicEnabled', 'false');
-          updateMusicIcon(false);
-        }
+  // Aggressive: Begitu user klik/keypress DI MANA SAJA → enable music
+  const enableOnInteraction = () => {
+    if (savedPreference !== 'false' && audio.paused) {
+      audio.play().then(() => {
+        state.musicEnabled = true;
+        localStorage.setItem('musicEnabled', 'true');
+        updateMusicIcon(true);
+        hidePrompt();
+      }).catch(() => {
+        // Masih diblokir, fallback ke manual toggle
       });
     }
+    // Remove listener setelah sekali
+    document.removeEventListener('click', enableOnInteraction);
+    document.removeEventListener('keydown', enableOnInteraction);
+  };
 
-    function hidePrompt() {
-      if (prompt) prompt.style.display = 'none';
-    }
+  document.addEventListener('click', enableOnInteraction);
+  document.addEventListener('keydown', enableOnInteraction);
 
-    function updateMusicIcon(playing) {
-      const icon = $('#music-toggle .lucide');
-      if (!icon) return;
-      icon.setAttribute('data-lucide', playing ? 'volume-2' : 'volume-x');
-      if (window.lucide) lucide.createIcons();
-      $('#music-toggle').classList.toggle('active', playing);
+  // Manual toggle tetap available
+  if (btn) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation(); // Prevent trigger enableOnInteraction
+      if (audio.paused) {
+        audio.play();
+        state.musicEnabled = true;
+        localStorage.setItem('musicEnabled', 'true');
+        updateMusicIcon(true);
+      } else {
+        audio.pause();
+        state.musicEnabled = false;
+        localStorage.setItem('musicEnabled', 'false');
+        updateMusicIcon(false);
+      }
+    });
+  }
+
+  function hidePrompt() {
+    if (prompt) {
+      prompt.style.display = 'none';
     }
   }
+
+  function updateMusicIcon(playing) {
+    const icon = $('#music-toggle .lucide');
+    if (!icon) return;
+    icon.setAttribute('data-lucide', playing ? 'volume-2' : 'volume-x');
+    if (window.lucide) lucide.createIcons();
+    $('#music-toggle').classList.toggle('active', playing);
+  }
+}
 
   // ============ NAVIGATION ============
   function initNav() {
@@ -216,6 +229,7 @@
     }, 10);
     window.addEventListener('scroll', scrollHandler, { passive: true });
 
+    // Smooth scroll for anchor links
     $$('[data-scroll]').forEach(link => {
       link.addEventListener('click', (e) => {
         const href = link.getAttribute('href');
@@ -246,7 +260,7 @@
       rootMargin: '0px 0px -60px 0px'
     });
 
-    $$('.reveal').forEach(el => observer.observe(el));
+    $$('.reveal').forEach(el => observer.observe(el)); // ← hanya .reveal
   }
 
   // ============ CHAPTER MARKER ============
@@ -265,6 +279,7 @@
             state.currentChapter = newChapter;
             const newKanji = section.dataset.kanji;
             const newLabel = section.dataset.label;
+            // Animate change
             kanji.style.transform = 'translateY(-10px)';
             kanji.style.opacity = '0';
             setTimeout(() => {
@@ -284,6 +299,7 @@
 
     sections.forEach(s => observer.observe(s));
 
+    // Hide marker when at top
     window.addEventListener('scroll', debounce(() => {
       if (window.scrollY < 300) marker.classList.remove('visible');
     }, 50), { passive: true });
@@ -293,7 +309,7 @@
   function initTyping() {
     const el = $('#typed-text');
     if (!el) return;
-    const phrases = [
+   const phrases = [
       'Web Developer',
       'AI Automation Builder',
       'Graphic Designer',
@@ -332,6 +348,7 @@
     const statArticles = $('#stat-articles');
     if (!statProjects || !statArticles) return;
 
+    // Update when data loaded
     window.updateStats = () => {
       animateCounter(statProjects, state.data.proyek.length);
       animateCounter(statArticles, state.data.artikel.length);
@@ -341,7 +358,7 @@
   function animateCounter(el, target) {
     const duration = 1500;
     const start = performance.now();
-    const initial = parseInt(el.textContent, 10) || 0;
+    const initial = parseInt(el.textContent) || 0;
 
     function step(now) {
       const progress = Math.min((now - start) / duration, 1);
@@ -354,50 +371,74 @@
 
   // ============ API FETCHER ============
   async function fetchSheet(tab) {
-    try {
-      return await fetchViaForm(tab);
-    } catch (err) {
-      console.error(`[FETCH] Error ${tab}:`, err);
-      return [];
-    }
-  }
-
-  // JSONP-style via script tag (bypass CORS Apps Script)
-  function fetchViaForm(tab) {
-    return new Promise((resolve, reject) => {
-      const callbackName = 'jsonpCallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-      const timeout = setTimeout(() => {
-        cleanup();
-        reject(new Error('Timeout'));
-      }, 15000);
-
-      window[callbackName] = function(data) {
-        clearTimeout(timeout);
-        cleanup();
-        if (data && data.error) {
-          reject(new Error(data.error));
-        } else {
-          resolve(Array.isArray(data) ? data : []);
-        }
-      };
-
-      const script = document.createElement('script');
-      script.src = `${CONFIG.API_URL}?tab=${encodeURIComponent(tab)}&token=${encodeURIComponent(CONFIG.API_TOKEN)}&callback=${callbackName}`;
-
-      script.onerror = () => {
-        clearTimeout(timeout);
-        cleanup();
-        reject(new Error('Script load error'));
-      };
-
-      function cleanup() {
-        delete window[callbackName];
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-
-      document.body.appendChild(script);
+  try {
+    const url = CONFIG.API_URL;
+    const payload = {
+      tab: tab,
+      token: CONFIG.API_TOKEN
+    };
+    
+    console.log(`[FETCH] POST ${tab} to Apps Script...`);
+    
+    // Trik utama: gunakan text/plain untuk bypass CORS preflight
+    const res = await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors', // ⚠️ PENTING: no-cors mode
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify(payload)
     });
+    
+    // Masalah: mode 'no-cors' tidak bisa baca response
+    // Solusi: gunakan JSONP-style dengan callback
+    
+    // Coba pendekatan alternatif: gunakan form submission
+    return await fetchViaForm(tab);
+    
+  } catch (err) {
+    console.error(`[FETCH] Error ${tab}:`, err);
+    return [];
   }
+}
+
+// Alternatif yang lebih reliable: JSONP-style via script tag
+function fetchViaForm(tab) {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'jsonpCallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error('Timeout'));
+    }, 15000);
+    
+    window[callbackName] = function(data) {
+      clearTimeout(timeout);
+      cleanup();
+      if (data && data.error) {
+        reject(new Error(data.error));
+      } else {
+        resolve(Array.isArray(data) ? data : []);
+      }
+    };
+    
+    const script = document.createElement('script');
+    const url = `${CONFIG.API_URL}?tab=${encodeURIComponent(tab)}&token=${encodeURIComponent(CONFIG.API_TOKEN)}&callback=${callbackName}`;
+    script.src = url;
+    
+    script.onerror = () => {
+      clearTimeout(timeout);
+      cleanup();
+      reject(new Error('Script load error'));
+    };
+    
+    function cleanup() {
+      delete window[callbackName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+    
+    document.body.appendChild(script);
+  });
+}
 
   async function loadAllData() {
     const [artikel, proyek, karya] = await Promise.all([
@@ -411,16 +452,20 @@
     renderProyek();
     renderKarya();
     if (window.updateStats) window.updateStats();
+    // Re-observe new cards
     setTimeout(initReveal, 100);
   }
 
   // ============================================================
   // PAGINATION & FILTER SYSTEM
   // ============================================================
+
+  // Ubah getLimit(type) agar menerima parameter type
   function getLimit(type) {
-    if (type === 'proyek') return Infinity;
+    if (type === 'proyek') return Infinity; // Tampilkan SEMUA proyek dari DB tanpa batas
     return window.innerWidth <= 600 ? 6 : 5;
   }
+
 
   function normalizeKategori(kategori) {
     const key = String(kategori || '').trim().toLowerCase();
@@ -451,6 +496,7 @@
     return 'Belum ada data.';
   }
 
+  // Buat/inject container dots secara otomatis setelah grid
   function ensurePaginationContainer(type) {
     const container = $(`#${type}-container`);
     if (!container) return null;
@@ -464,7 +510,8 @@
     return pagination;
   }
 
-  function renderDots(type, pagination, totalPages) {
+  // Render dots navigasi
+    function renderDots(type, pagination, totalPages) {
     if (!pagination) return;
     if (totalPages <= 1) {
       pagination.innerHTML = '';
@@ -502,19 +549,22 @@
     });
   }
 
+  // Helper: ambil items per section
   function getSectionItems(type) {
     if (type === 'artikel') return withIndex(state.data.artikel);
     if (type === 'proyek') return withIndex(state.data.proyek);
     return getFilteredKarya();
   }
 
+  // Helper: render ulang section
   function rerenderSection(type) {
     if (type === 'artikel') renderArtikel();
     else if (type === 'proyek') renderProyek();
     else renderKarya();
   }
 
-  function goToPage(type, page) {
+  // Navigasi halaman (dot / panah)
+    function goToPage(type, page) {
     const totalPages = Math.max(1, Math.ceil(getSectionItems(type).length / getLimit(type)));
     if (page < 1 || page > totalPages || page === paginationState[type].page) return;
 
@@ -530,6 +580,7 @@
     }
   }
 
+  // Animasi masuk kartu secara stagger
   function animateCardsIn(container) {
     $$('.card', container).forEach((card, i) => {
       card.classList.remove('visible');
@@ -537,7 +588,8 @@
     });
   }
 
-  function renderPaginatedSection(type, container, items, renderCardFn) {
+  // Generic renderer dengan pagination
+    function renderPaginatedSection(type, container, items, renderCardFn) {
     const pagination = ensurePaginationContainer(type);
     const limit = getLimit(type);
     const totalPages = limit === Infinity ? 1 : Math.max(1, Math.ceil(items.length / limit));
@@ -567,12 +619,15 @@
     animateCardsIn(container);
   }
 
+
   // ============================================================
   // CARD TEMPLATES
   // ============================================================
-  function renderArtikelCard(item) {
+
+  function renderArtikelCard(item, i) {
     const judul = escapeHtml(item.judul);
     const kategori = escapeHtml(item.kategori || 'Article');
+    const preview = escapeHtml(stripHtml(item.konten || '').substring(0, 100));
     const tanggal = formatDate(item.tanggal);
     const imgUrl = item.thumbnail_url || `https://picsum.photos/seed/artikel${item._index}/600/400`;
 
@@ -594,9 +649,10 @@
     `;
   }
 
-  function renderProyekCard(item) {
+  function renderProyekCard(item, i) {
     const judul = escapeHtml(item.judul);
     const kategori = escapeHtml(item.kategori || 'Project');
+    const deskripsi = escapeHtml(item.deskripsi || '').substring(0, 100);
     const tech = escapeHtml(item.tech_stack || 'Various');
     const imgUrl = item.thumbnail_url || `https://picsum.photos/seed/proyek${item._index}/600/400`;
 
@@ -618,7 +674,7 @@
     `;
   }
 
-  function renderKaryaCard(item) {
+  function renderKaryaCard(item, i) {
     const judul = escapeHtml(item.judul);
     const kategori = escapeHtml(item.kategori || 'Work');
     const deskripsi = escapeHtml(item.deskripsi || '').substring(0, 100);
@@ -644,8 +700,9 @@
   }
 
   // ============================================================
-  // RENDER WRAPPERS
+  // RENDER WRAPPERS (dipanggil dari loadAllData & filter)
   // ============================================================
+
   function renderArtikel() {
     const container = $('#artikel-container');
     if (!container) return;
@@ -681,187 +738,238 @@
         $$('.karya-tab').forEach(t => t.classList.remove('active'));
         tab.classList.add('active');
         state.currentKaryaFilter = tab.dataset.filter || 'semua';
-        paginationState.karya.page = 1;
+        paginationState.karya.page = 1; // Reset ke halaman 1 saat ganti filter
         renderKarya();
       });
     });
   }
 
+  // ============ MODAL ============
   // ============ MODAL dengan ACCORDION ============
-  function openModal(type, item) {
-    const modal = $('#modal');
-    const body = $('#modal-body');
-    if (!modal || !body) return;
+function openModal(type, item) {
+  const modal = $('#modal');
+  const body = $('#modal-body');
+  if (!modal || !body) return;
 
-    let html = '';
-
+  let html = '';
+  
     if (type === 'artikel') {
-      const konten = normalizeContent(item.konten);
-      html = `
-        <span class="badge">${escapeHtml(item.kategori || 'Article')}</span>
-        <h2>${escapeHtml(item.judul)}</h2>
-        <div class="modal-meta">
-          <span><i data-lucide="calendar" class="lucide icon-sm"></i> ${formatDate(item.tanggal)}</span>
-          <span><i data-lucide="user" class="lucide icon-sm"></i> Ilyas</span>
-          <span><i data-lucide="eye" class="lucide icon-sm"></i> ${item.views || 0} views</span>
-        </div>
-        ${item.thumbnail_url ? `<div class="modal-image"><img src="${escapeHtml(item.thumbnail_url)}" alt="${escapeHtml(item.judul)}" loading="lazy" onerror="this.closest('.modal-image').style.display='none'" /></div>` : ''}
-        <div class="modal-content accordion-content" id="accordion-container">
-          ${konten || '<p>No content available.</p>'}
-        </div>
-      `;
-      trackView('ARTIKEL', item.id);
-    } else if (type === 'proyek') {
-      const deskripsi = normalizeContent(item.deskripsi);
-      html = `
-        <span class="badge">${escapeHtml(item.kategori || 'Project')}</span>
-        <h2>${escapeHtml(item.judul)}</h2>
-        ${item.thumbnail_url ? `<div class="modal-image"><img src="${escapeHtml(item.thumbnail_url)}" alt="${escapeHtml(item.judul)}" loading="lazy" onerror="this.closest('.modal-image').style.display='none'" /></div>` : ''}
-        <div class="modal-meta">
-          <span><i data-lucide="wrench" class="lucide icon-sm"></i> ${escapeHtml(item.tech_stack || 'Various')}</span>
-          <span><i data-lucide="eye" class="lucide icon-sm"></i> ${item.views || 0} views</span>
-        </div>
-        <div class="modal-content accordion-content" id="accordion-container">
-          ${deskripsi || '<p>No description available.</p>'}
-        </div>
-        <div class="modal-actions">
-          ${item.link_live ? `<a href="${escapeHtml(item.link_live)}" target="_blank" rel="noopener" class="btn btn-primary"><i data-lucide="external-link" class="lucide icon-sm"></i> Live Demo</a>` : ''}
-          ${item.link_github ? `<a href="${escapeHtml(item.link_github)}" target="_blank" rel="noopener" class="btn btn-outline"><i data-lucide="github" class="lucide icon-sm"></i> Source Code</a>` : ''}
-        </div>
-      `;
-      trackView('PROYEK', item.id);
-    } else if (type === 'karya') {
-      html = `
-        <span class="badge">${escapeHtml(item.kategori || 'Work')}</span>
-        <h2>${escapeHtml(item.judul)}</h2>
-        ${item.image_url ? `<div class="modal-image"><img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.judul)}" loading="lazy" /></div>` : ''}
-        <div class="modal-meta">
-          <span><i data-lucide="calendar" class="lucide icon-sm"></i> ${escapeHtml(item.tahun || '')}</span>
-          ${item.tags ? `<span><i data-lucide="tag" class="lucide icon-sm"></i> ${escapeHtml(item.tags)}</span>` : ''}
-        </div>
-        <div class="modal-content">${escapeHtml(item.deskripsi || '')}</div>
-      `;
-    }
+    const konten = normalizeContent(item.konten); // ← DECODE di sini
+    html = `
+      <span class="badge">${escapeHtml(item.kategori || 'Article')}</span>
+      <h2>${escapeHtml(item.judul)}</h2>
+      <div class="modal-meta">
+        <span><i data-lucide="calendar" class="lucide icon-sm"></i> ${formatDate(item.tanggal)}</span>
+        <span><i data-lucide="user" class="lucide icon-sm"></i> Ilyas</span>
+        <span><i data-lucide="eye" class="lucide icon-sm"></i> ${item.views || 0} views</span>
+      </div>
+      ${item.thumbnail_url ? `<div class="modal-image"><img src="${escapeHtml(item.thumbnail_url)}" alt="${escapeHtml(item.judul)}" loading="lazy" onerror="this.closest('.modal-image').style.display='none'" /></div>` : ''}
+      <div class="modal-content accordion-content" id="accordion-container">
+        ${konten || '<p>No content available.</p>'}
+      </div>
+    `;
+    trackView('ARTIKEL', item.id);
 
-    body.innerHTML = html;
-    modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
-
-    if (window.lucide) lucide.createIcons();
-
-    if (type === 'artikel' || type === 'proyek') {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          initAccordion();
-        });
-      });
-    }
+  } else if (type === 'proyek') {
+    const deskripsi = normalizeContent(item.deskripsi); // ← DECODE di sini
+    html = `
+      <span class="badge">${escapeHtml(item.kategori || 'Project')}</span>
+      <h2>${escapeHtml(item.judul)}</h2>
+      ${item.thumbnail_url ? `<div class="modal-image"><img src="${escapeHtml(item.thumbnail_url)}" alt="${escapeHtml(item.judul)}" loading="lazy" onerror="this.closest('.modal-image').style.display='none'" /></div>` : ''}
+      <div class="modal-meta">
+        <span><i data-lucide="wrench" class="lucide icon-sm"></i> ${escapeHtml(item.tech_stack || 'Various')}</span>
+        <span><i data-lucide="eye" class="lucide icon-sm"></i> ${item.views || 0} views</span>
+      </div>
+      <div class="modal-content accordion-content" id="accordion-container">
+        ${deskripsi || '<p>No description available.</p>'}
+      </div>
+      <div class="modal-actions">
+        ${item.link_live ? `<a href="${escapeHtml(item.link_live)}" target="_blank" rel="noopener" class="btn btn-primary"><i data-lucide="external-link" class="lucide icon-sm"></i> Live Demo</a>` : ''}
+        ${item.link_github ? `<a href="${escapeHtml(item.link_github)}" target="_blank" rel="noopener" class="btn btn-outline"><i data-lucide="github" class="lucide icon-sm"></i> Source Code</a>` : ''}
+      </div>
+    `;
+    trackView('PROYEK', item.id);
+  } else if (type === 'karya') {
+    html = `
+      <span class="badge">${escapeHtml(item.kategori || 'Work')}</span>
+      <h2>${escapeHtml(item.judul)}</h2>
+      ${item.image_url ? `<div class="modal-image"><img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.judul)}" loading="lazy" /></div>` : ''}
+      <div class="modal-meta">
+        <span><i data-lucide="calendar" class="lucide icon-sm"></i> ${escapeHtml(item.tahun || '')}</span>
+        ${item.tags ? `<span><i data-lucide="tag" class="lucide icon-sm"></i> ${escapeHtml(item.tags)}</span>` : ''}
+      </div>
+      <div class="modal-content">${escapeHtml(item.deskripsi || '')}</div>
+    `;
   }
 
-  // ============ ACCORDION PARSER ============
-  function initAccordion() {
-    const container = $('#accordion-container');
-    if (!container) return;
+  body.innerHTML = html;
+  modal.classList.add('active');
+  document.body.style.overflow = 'hidden';
+  
+  if (window.lucide) lucide.createIcons();
 
-    const content = container.innerHTML.trim();
-    if (!content) return;
+  // Init accordion SETELAH DOM selesai render
+  if (type === 'artikel' || type === 'proyek') {
+    // Gunakan requestAnimationFrame untuk memastikan DOM sudah ready
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        initAccordion();
+      });
+    });
+  }
+}
 
-    const hasHeadings = /<h[2-4][\s>]/i.test(content);
-    if (!hasHeadings) return;
+// ============ ACCORDION PARSER ============
+function initAccordion() {
+  const container = $('#accordion-container');
+  if (!container) return;
 
-    const sections = parseContentToSections(content);
-    if (sections.items.length === 0) return;
+  const content = container.innerHTML.trim();
+  if (!content) return;
 
-    let accordionHTML = '';
+  // Cek apakah ada heading (h2, h3, h4)
+  const hasHeadings = /<h[2-4][\s>]/i.test(content);
+  
+  if (!hasHeadings) {
+    // Tidak ada heading → tampilkan konten biasa, tidak perlu accordion
+    return;
+  }
 
-    if (sections.intro && sections.intro.trim()) {
-      accordionHTML += `<div class="accordion-intro">${sections.intro}</div>`;
-    }
+  // Parse content menjadi sections
+  const sections = parseContentToSections(content);
+  
+  if (sections.length === 0) return;
 
-    sections.items.forEach((section, index) => {
-      const isOpen = index === 0;
-      accordionHTML += `
-        <div class="accordion-item ${isOpen ? 'open' : ''}" data-index="${index}">
-          <button class="accordion-header" type="button" aria-expanded="${isOpen}">
-            <span class="accordion-title">${section.title}</span>
-            <i data-lucide="chevron-down" class="lucide accordion-icon"></i>
-          </button>
-          <div class="accordion-body" style="max-height: ${isOpen ? '2000px' : '0'};">
-            <div class="accordion-content-inner">
-              ${section.content}
-            </div>
+  // Build accordion HTML
+  let accordionHTML = '';
+  
+  // Intro content (sebelum heading pertama)
+  if (sections.intro && sections.intro.trim()) {
+    accordionHTML += `<div class="accordion-intro">${sections.intro}</div>`;
+  }
+
+  sections.items.forEach((section, index) => {
+    const isOpen = index === 0; // First section open by default
+    accordionHTML += `
+      <div class="accordion-item ${isOpen ? 'open' : ''}" data-index="${index}">
+        <button class="accordion-header" type="button" aria-expanded="${isOpen}">
+          <span class="accordion-title">${section.title}</span>
+          <i data-lucide="chevron-down" class="lucide accordion-icon"></i>
+        </button>
+        <div class="accordion-body" style="max-height: ${isOpen ? '2000px' : '0'};">
+          <div class="accordion-content-inner">
+            ${section.content}
           </div>
         </div>
-      `;
+      </div>
+    `;
+  });
+
+  container.innerHTML = accordionHTML;
+  
+  if (window.lucide) lucide.createIcons();
+
+  // Attach click handlers
+  $$('.accordion-header', container).forEach(header => {
+    header.addEventListener('click', function(e) {
+      e.preventDefault();
+      toggleAccordion(this);
     });
+  });
+}
 
-    container.innerHTML = accordionHTML;
-    if (window.lucide) lucide.createIcons();
-
-    $$('.accordion-header', container).forEach(header => {
-      header.addEventListener('click', function(e) {
-        e.preventDefault();
-        toggleAccordion(this);
-      });
-    });
-  }
-
-  function parseContentToSections(html) {
-    const result = { intro: '', items: [] };
-    const headingRegex = /<h([2-4])[^>]*>([\s\S]*?)<\/h\1>/gi;
-    const parts = html.split(headingRegex);
-
-    if (parts.length < 4) {
-      result.intro = html;
-      return result;
-    }
-
-    result.intro = parts[0] || '';
-
-    for (let i = 1; i < parts.length; i += 3) {
-      const level = parts[i];
-      const title = parts[i + 1];
-      const content = parts[i + 2] || '';
-      const cleanTitle = title.replace(/<[^>]*>/g, '').trim();
-
-      if (cleanTitle) {
-        result.items.push({
-          level: parseInt(level, 10),
-          title: cleanTitle,
-          content: content.trim()
-        });
-      }
-    }
-
+// Helper: Parse HTML content menjadi sections
+function parseContentToSections(html) {
+  const result = { intro: '', items: [] };
+  
+  // Split berdasarkan heading tags
+  const headingRegex = /<h([2-4])[^>]*>([\s\S]*?)<\/h\1>/gi;
+  const parts = html.split(headingRegex);
+  
+  // parts akan berisi: [before, level1, title1, content1, level2, title2, content2, ...]
+  // Index 0 = content sebelum heading pertama (intro)
+  
+  if (parts.length < 4) {
+    // Tidak ada heading yang valid
+    result.intro = html;
     return result;
   }
 
-  function toggleAccordion(header) {
-    const item = header.closest('.accordion-item');
-    const body = $('.accordion-body', item);
-    const isOpen = item.classList.contains('open');
-
-    if (isOpen) {
-      item.classList.remove('open');
-      body.style.maxHeight = '0';
-      header.setAttribute('aria-expanded', 'false');
-    } else {
-      item.classList.add('open');
-      body.style.maxHeight = body.scrollHeight + 'px';
-      header.setAttribute('aria-expanded', 'true');
+  result.intro = parts[0] || '';
+  
+  // Process setiap section (mulai dari index 1, step 3)
+  for (let i = 1; i < parts.length; i += 3) {
+    const level = parts[i];      // 2, 3, atau 4
+    const title = parts[i + 1];  // Inner text heading
+    const content = parts[i + 2] || ''; // Content setelah heading
+    
+    // Strip HTML tags dari title untuk display
+    const cleanTitle = title.replace(/<[^>]*>/g, '').trim();
+    
+    if (cleanTitle) {
+      result.items.push({
+        level: parseInt(level),
+        title: cleanTitle,
+        content: content.trim()
+      });
     }
   }
 
-  // ============ TRACK VIEW ============
-  function trackView(sheetName, itemId) {
-    if (!itemId) return;
+  return result;
+}
 
-    fetch(`${CONFIG.API_URL}?action=view&tab=${sheetName}&id=${itemId}&token=${encodeURIComponent(CONFIG.API_TOKEN)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action: 'view' })
-    }).catch(() => {});
+function toggleAccordion(header) {
+  const item = header.closest('.accordion-item');
+  const body = $('.accordion-body', item);
+  const isOpen = item.classList.contains('open');
+
+  if (isOpen) {
+    // Close
+    item.classList.remove('open');
+    body.style.maxHeight = '0';
+    header.setAttribute('aria-expanded', 'false');
+  } else {
+    // Open
+    item.classList.add('open');
+    body.style.maxHeight = body.scrollHeight + 'px';
+    header.setAttribute('aria-expanded', 'true');
   }
+}
+
+function toggleAccordion(header) {
+  const item = header.closest('.accordion-item');
+  const body = $('.accordion-body', item);
+  const isOpen = item.classList.contains('open');
+
+  // Close all other accordions (optional - hapus jika mau multiple open)
+  // $$('.accordion-item.open').forEach(openItem => {
+  //   if (openItem !== item) {
+  //     openItem.classList.remove('open');
+  //     $('.accordion-body', openItem).style.maxHeight = '0';
+  //   }
+  // });
+
+  if (isOpen) {
+    item.classList.remove('open');
+    body.style.maxHeight = '0';
+  } else {
+    item.classList.add('open');
+    body.style.maxHeight = body.scrollHeight + 'px';
+  }
+}
+
+// ============ TRACK VIEW ============
+function trackView(sheetName, itemId) {
+  if (!itemId) return;
+  
+  fetch(`${CONFIG.API_URL}?action=view&tab=${sheetName}&id=${itemId}&token=${encodeURIComponent(CONFIG.API_TOKEN)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ action: 'view' })
+  }).catch(() => {
+    // Silent fail - tidak perlu notify user
+  });
+}
 
   function closeModal() {
     const modal = $('#modal');
@@ -902,6 +1010,7 @@
       };
 
       try {
+        // Gunakan URLSearchParams karena Apps Script doPost butuh
         const url = `${CONFIG.API_URL}?action=contact&token=${encodeURIComponent(CONFIG.API_TOKEN)}`;
         const res = await fetch(url, {
           method: 'POST',
@@ -958,25 +1067,27 @@
     }
   }
 
-  // ============ HTML DECODER ============
-  function decodeHtmlEntities(str) {
-    if (!str) return '';
-    const el = document.createElement('textarea');
-    el.innerHTML = str;
-    return el.value;
-  }
+  // ============ HTML DECODER (FIX konten mentah) ============
+function decodeHtmlEntities(str) {
+  if (!str) return '';
+  const el = document.createElement('textarea');
+  el.innerHTML = str;
+  return el.value;
+}
 
-  function normalizeContent(content) {
-    if (!content) return '';
-    let out = String(content);
-    const escapedTagRegex = /&lt;\/?[a-zA-Z][^&]*?&gt;/;
-    let guard = 0;
-    while (escapedTagRegex.test(out) && guard < 3) {
-      out = decodeHtmlEntities(out);
-      guard++;
-    }
-    return out;
+function normalizeContent(content) {
+  if (!content) return '';
+  let out = String(content);
+  // Deteksi escaped tags seperti &lt;h2&gt; &lt;p&gt; dll
+  const escapedTagRegex = /&lt;\/?[a-zA-Z][^&]*?&gt;/;
+  let guard = 0;
+  // Decode sampai bersih (max 3x untuk double/triple escaping)
+  while (escapedTagRegex.test(out) && guard < 3) {
+    out = decodeHtmlEntities(out);
+    guard++;
   }
+  return out;
+}
 
   // ============ THREE.JS BACKGROUND ============
   function initThree() {
@@ -991,6 +1102,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
+    // Particle network
     const particleCount = 120;
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
@@ -1018,6 +1130,7 @@
     const particles = new THREE.Points(geometry, material);
     scene.add(particles);
 
+    // Connection lines
     const lineMaterial = new THREE.LineBasicMaterial({
       color: 0x60a5fa,
       transparent: true,
@@ -1035,6 +1148,7 @@
     });
 
     function updateLines() {
+      // Remove old lines
       while (lineGroup.children.length) lineGroup.remove(lineGroup.children[0]);
 
       const pos = geometry.attributes.position.array;
@@ -1074,8 +1188,10 @@
       }
       geometry.attributes.position.needsUpdate = true;
 
+      // Update lines every 4 frames for performance
       if (frame % 4 === 0) updateLines();
 
+      // Subtle rotation with mouse
       particles.rotation.y += 0.0005;
       particles.rotation.x += 0.0002;
       camera.position.x += (mouseX * 0.5 - camera.position.x) * 0.05;
@@ -1086,12 +1202,14 @@
     }
     animate();
 
+    // Resize handler
     window.addEventListener('resize', debounce(() => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     }, 100));
 
+    // Theme update
     window.updateThreeTheme = (theme) => {
       const color = theme === 'dark' ? 0x60a5fa : 0x2563eb;
       material.color.setHex(color);
@@ -1106,6 +1224,7 @@
     let typed = '';
 
     document.addEventListener('keydown', (e) => {
+      // Konami code
       if (e.key === konami[konamiIndex]) {
         konamiIndex++;
         if (konamiIndex === konami.length) {
@@ -1116,6 +1235,7 @@
         konamiIndex = 0;
       }
 
+      // Secret word "cuan"
       typed += e.key.toLowerCase();
       if (typed.length > 10) typed = typed.slice(-10);
       if (typed.includes('cuan')) {
@@ -1133,7 +1253,7 @@
     }, 10);
   }
 
-  // ============ MOBILE SIDE MENU ============
+    // ============ MOBILE SIDE MENU ============
   function initMobileMenu() {
     const menu = $('#side-menu');
     const openBtn = $('#menu-toggle');
@@ -1165,13 +1285,13 @@
 
     targets.forEach(el => {
       el.addEventListener('click', () => {
-        if (window.innerWidth > 600) return;
+        if (window.innerWidth > 600) return; // hanya aktif di mobile
         el.classList.toggle('expanded');
       });
     });
   }
 
-  // ============ RESPONSIVE RE-RENDER ============
+  // ============ RESPONSIVE RE-RENDER (saat rotate/resize) ============
   function initResponsiveRerender() {
     let lastIsMobile = window.innerWidth <= 600;
 
@@ -1207,17 +1327,17 @@
     initLoader();
     initTheme();
     initNav();
-    initMusicAggressive();
-    initMobileMenu();
-    initMobileAccordion();
-    initResponsiveRerender();
+    initMusic();
+    initMobileMenu();        
+    initMobileAccordion();   
+    initResponsiveRerender(); 
     setTimeout(initThree, 100);
   }
 
+  // Start when DOM ready
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
     init();
   }
 })();
-```[cite: 1]
