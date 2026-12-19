@@ -1,20 +1,26 @@
 
-/* ==========================================================
-   ILYAS — Shadow Protocol | app.js (Full Fix)
-   Backend: Google Apps Script + API Token (Tanpa index.js)
+
+   /* ==========================================================
+   ILYAS — Shadow Protocol | js/app.js (Full Fix)
+   Sinkron 100% dengan Code.gs v2.2 (?tab=... & token=sihuhie)
    ========================================================== */
 
-// 1. KONFIGURASI BACKEND (WAJIB DIISI DENGAN MILIK ANDA)
+// 1. KONFIGURASI BACKEND
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1E2HUIQ47EBE_9KI0gF7TL4kjY-uI-uwLncJAFUlyZP3Fwa4ix7UoVCEOueP8268-/exec";
-const API_TOKEN = "AIienoqhrnc526j";
+const API_TOKEN = "AIienoqhrnc526j"; // Sama dengan CONFIG.SECRET_TOKEN di Code.gs
 
-// Helper untuk memanggil GET Apps Script dengan Token
-function buildGetUrl(action) {
+// Nama tab di Google Sheets (case-sensitive!)
+const SHEET_TABS = {
+  proyek: "PROYEK",
+  karya: "KARYA",
+  artikel: "ARTIKEL"
+};
+
+function buildTabUrl(tabName) {
   const sep = APPS_SCRIPT_URL.includes("?") ? "&" : "?";
-  return `${APPS_SCRIPT_URL}${sep}action=${encodeURIComponent(action)}&token=${encodeURIComponent(API_TOKEN)}`;
+  return `${APPS_SCRIPT_URL}${sep}tab=${encodeURIComponent(tabName)}&token=${encodeURIComponent(API_TOKEN)}`;
 }
 
-// Helper keamanan teks HTML (mencegah XSS)
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -24,7 +30,6 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-// State Global
 let allKarya = [];
 let currentKaryaFilter = "semua";
 
@@ -39,8 +44,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initChapterObserver();
   initModal();
   initContactForm();
-
-  // Muat seluruh data dari Google Apps Script
   loadAllData();
 });
 
@@ -65,7 +68,6 @@ function initLoader() {
         loader.style.opacity = "0";
         loader.style.pointerEvents = "none";
         setTimeout(() => (loader.style.display = "none"), 500);
-        // Tampilkan prompt musik setelah loader hilang
         const musicPrompt = document.getElementById("music-prompt");
         if (musicPrompt && !sessionStorage.getItem("music_prompt_seen")) {
           musicPrompt.style.display = "flex";
@@ -173,7 +175,6 @@ function initNavigation() {
     });
   });
 
-  // Tab Filter Karya
   document.querySelectorAll(".karya-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       document.querySelectorAll(".karya-tab").forEach((t) => t.classList.remove("active"));
@@ -237,7 +238,6 @@ function initThreeBackground() {
     const particleCount = 120;
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
-
     for (let i = 0; i < particleCount * 3; i++) {
       positions[i] = (Math.random() - 0.5) * 14;
     }
@@ -293,7 +293,6 @@ function initChapterObserver() {
   );
 
   document.querySelectorAll("section[data-chapter]").forEach((s) => sectionObserver.observe(s));
-
   observeReveals();
 }
 
@@ -312,36 +311,26 @@ function observeReveals() {
   document.querySelectorAll(".reveal").forEach((el) => revealObserver.observe(el));
 }
 
-/* ========== 8. FETCH DATA DARI APPS SCRIPT (SEMUA PROYEK, KARYA, ARTIKEL) ========== */
+/* ========== 8. FETCH SEMUA DATA DARI APPS SCRIPT ========== */
 async function loadAllData() {
   if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("GANTI_DENGAN")) {
-    renderError("proyek-container", "APPS_SCRIPT_URL & API_TOKEN belum diisi di js/app.js.");
-    renderError("karya-container", "APPS_SCRIPT_URL & API_TOKEN belum diisi di js/app.js.");
-    renderError("artikel-container", "APPS_SCRIPT_URL & API_TOKEN belum diisi di js/app.js.");
+    renderError("proyek-container", "APPS_SCRIPT_URL belum diisi di js/app.js.");
+    renderError("karya-container", "APPS_SCRIPT_URL belum diisi di js/app.js.");
+    renderError("artikel-container", "APPS_SCRIPT_URL belum diisi di js/app.js.");
     return;
   }
 
   try {
-    // Mengambil semua data sekaligus (atau fallback ke endpoint terpisah jika struktur Apps Script berbeda)
     const [resProyek, resKarya, resArtikel] = await Promise.all([
-      fetch(buildGetUrl("proyek")).then((r) => r.json()).catch(() => []),
-      fetch(buildGetUrl("karya")).then((r) => r.json()).catch(() => []),
-      fetch(buildGetUrl("artikel")).then((r) => r.json()).catch(() => [])
+      fetch(buildTabUrl(SHEET_TABS.proyek)).then((r) => r.json()).catch(() => []),
+      fetch(buildTabUrl(SHEET_TABS.karya)).then((r) => r.json()).catch(() => []),
+      fetch(buildTabUrl(SHEET_TABS.artikel)).then((r) => r.json()).catch(() => [])
     ]);
 
-    const proyekList = Array.isArray(resProyek) ? resProyek : (resProyek.data || resProyek.proyek || []);
-    const karyaList = Array.isArray(resKarya) ? resKarya : (resKarya.data || resKarya.karya || []);
-    const artikelList = Array.isArray(resArtikel) ? resArtikel : (resArtikel.data || resArtikel.artikel || []);
-
-    // Render SEMUA proyek tanpa batasan 5 item
-    renderProyek(proyekList);
-
-    // Simpan & Render Karya
-    allKarya = karyaList;
+    renderProyek(Array.isArray(resProyek) ? resProyek : []);
+    allKarya = Array.isArray(resKarya) ? resKarya : [];
     renderKarya(allKarya);
-
-    // Render Artikel
-    renderArtikel(artikelList);
+    renderArtikel(Array.isArray(resArtikel) ? resArtikel : []);
   } catch (err) {
     console.error("Gagal memuat data Apps Script:", err);
     renderError("proyek-container", "Gagal terhubung ke database proyek.");
@@ -352,10 +341,12 @@ async function loadAllData() {
 
 function renderError(containerId, msg) {
   const el = document.getElementById(containerId);
-  if (el) el.innerHTML = `<p class="empty-state" style="grid-column:1/-1;text-align:center;opacity:.75;">${escapeHtml(msg)}</p>`;
+  if (el) {
+    el.innerHTML = `<p class="empty-state" style="grid-column:1/-1;text-align:center;opacity:.75;">${escapeHtml(msg)}</p>`;
+  }
 }
 
-/* --- RENDER SEMUA PROYEK (NO LIMIT 5) --- */
+/* --- RENDER SEMUA PROYEK (TANPA BATAS 5) --- */
 function renderProyek(data) {
   const container = document.getElementById("proyek-container");
   const statProjects = document.getElementById("stat-projects");
@@ -370,10 +361,8 @@ function renderProyek(data) {
     return;
   }
 
-  // Update jumlah asli seluruh proyek di Hero
   if (statProjects) statProjects.textContent = String(data.length);
 
-  // Langsung map SEMUA item tanpa .slice(0, 5)
   container.innerHTML = data
     .map((item) => {
       const judul = escapeHtml(item.judul || item.title || "Untitled Project");
@@ -427,7 +416,7 @@ function renderKarya(data) {
       const deskripsi = escapeHtml(item.deskripsi || item.description || "");
 
       return `
-        <article class="card reveal visible" style="cursor:pointer;" onclick="openDetailModal('${escapeHtml(item.judul || item.title || "Karya")}', '${escapeHtml(gambar)}', '${escapeHtml(item.deskripsi || item.description || "")}')">
+        <article class="card reveal visible" style="cursor:pointer;" onclick="openDetailModal('${judul}', '${escapeHtml(gambar)}', '${deskripsi}')">
           ${gambar ? `<img src="${escapeHtml(gambar)}" alt="${judul}" loading="lazy" style="width:100%;height:220px;object-fit:cover;border-radius:12px 12px 0 0;" />` : ""}
           <div class="card-body" style="padding:1rem 1.25rem;">
             <span class="skill-tag">${kategori}</span>
@@ -503,7 +492,7 @@ window.openDetailModal = function (judul, gambar, deskripsi) {
   modal.classList.add("active", "open");
 };
 
-/* ========== 10. FORM KONTAK -> APPS SCRIPT (BOT TELEGRAM) ========== */
+/* ========== 10. FORM KONTAK -> APPS SCRIPT -> TELEGRAM ========== */
 function initContactForm() {
   const form = document.getElementById("contact-form");
   const alertBox = document.getElementById("form-alert");
@@ -528,7 +517,7 @@ function initContactForm() {
     };
 
     if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("GANTI_DENGAN")) {
-      showAlert("error", "❌ APPS_SCRIPT_URL dan API_TOKEN belum diatur di js/app.js.");
+      showAlert("error", "❌ APPS_SCRIPT_URL belum diatur di js/app.js.");
       return;
     }
 
@@ -538,7 +527,6 @@ function initContactForm() {
     if (alertBox) alertBox.style.display = "none";
 
     try {
-      // Gunakan Content-Type: text/plain agar TIDAK terkena blokir CORS preflight oleh Google Apps Script
       const response = await fetch(APPS_SCRIPT_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -556,14 +544,14 @@ function initContactForm() {
       try {
         result = JSON.parse(textRes);
       } catch {
-        result = { ok: response.ok };
+        result = { success: response.ok };
       }
 
-      if (!response.ok || result.ok === false || result.error) {
+      if (!response.ok || result.success === false || result.error) {
         throw new Error(result.error || "Gagal meneruskan pesan ke Telegram.");
       }
 
-      showAlert("success", "✅ Pesan berhasil terkirim ke Telegram! Terima kasih sudah menghubungi.");
+      showAlert("success", "✅ Pesan berhasil dikirim ke Telegram! Terima kasih sudah menghubungi.");
       form.reset();
     } catch (err) {
       showAlert("error", `❌ Gagal mengirim pesan: ${err.message}`);
