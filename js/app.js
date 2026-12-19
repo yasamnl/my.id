@@ -1021,7 +1021,7 @@ function trackView(sheetName, itemId) {
 
         if (data.success) {
           //showAlert(alert, 'success', '✓ Transmisi berhasil! Saya akan membalas via email.');
-           showAlert(alert, 'success', 'Moohon maaf sistem dalam perbaikan silahkan kirim via email');
+           showAlert(alert, 'success', ' warning: Mohon maaf sistem dalam perbaikan silahkan kirim langsung via email');
           form.reset();
         } else {
           throw new Error(data.error || 'Unknown error');
